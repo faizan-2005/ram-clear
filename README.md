@@ -18,6 +18,14 @@ A small, open source memory cleaner for Windows. One window, no installer, no ad
 - Light, dark and system theme
 - Command line mode: `ram-clear.exe --clean`
 
+## Before / after
+
+| Before | After |
+| --- | --- |
+| ![Before](docs/screenshot-dark.png) | ![After](docs/after-clean.png) |
+
+One click on a 16 GB machine: 10.1 GB used (65%) down to 4.1 GB used (26%). Usage climbs again as apps reload pages, so treat it as a short window, not a permanent drop.
+
 ## Download
 
 Get `ram-clear.exe` from [Releases](https://github.com/faizan-2005/ram-clear/releases).

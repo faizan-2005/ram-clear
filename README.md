@@ -30,9 +30,11 @@ One click on a 16 GB machine: 10.1 GB used (65%) down to 4.1 GB used (26%). Usag
 
 Get `ram-clear.exe` from [Releases](https://github.com/faizan-2005/ram-clear/releases).
 
+This project uses the [SignPath Foundation](https://signpath.org) for code signing of Windows builds.
+
 ## Build
 
-Windows 10 or 11 with .NET Framework 4.x. Run `build.bat`.
+Windows 10 or 11 with .NET Framework 4.x. Run `build.bat`, or let the GitHub Actions workflow do it.
 
 ## How it works
 

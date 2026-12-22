@@ -28,7 +28,7 @@ One click on a 16 GB machine: 10.1 GB used (65%) down to 4.1 GB used (26%). Usag
 
 ## Download
 
-Get `ram-clear-setup.exe` (installer) or `ram-clear.exe` (portable) from [Releases](https://github.com/faizan-2005/ram-clear/releases).
+Get `ram-clear-setup.exe` from [Releases](https://github.com/faizan-2005/ram-clear/releases).
 
 The installer sets up RAM Clear for the current user - no admin needed - with a Start Menu shortcut and optional desktop icon and start-with-Windows entry.
 

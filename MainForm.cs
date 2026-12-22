@@ -31,7 +31,7 @@ namespace RamClear
         private double targetUsage;
         private double displayUsage;
         private int animTick;
-        private ThemeMode themeMode = ThemeMode.Dark;
+        private ThemeMode themeMode = ThemeMode.System;
         private int hoverThemeSeg = -1;
 
 

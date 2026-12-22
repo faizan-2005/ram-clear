@@ -2,6 +2,8 @@
 
 A small, open source memory cleaner for Windows. One window, no installer, no ads, no telemetry.
 
+Website: https://faizan.is-a.dev/ram-clear/
+
 ![RAM Clear](docs/icon.png)
 
 | Dark | Light |

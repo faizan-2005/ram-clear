@@ -19,12 +19,20 @@ jobs:
         shell: cmd
         run: build.bat
 
-      - name: Upload unsigned artifact
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\setup.iss
+
+      - name: Upload unsigned artifacts
         id: upload
         uses: actions/upload-artifact@v4
         with:
           name: ram-clear-unsigned
-          path: ram-clear.exe
+          path: |
+            ram-clear.exe
+            installer/Output/ram-clear-setup.exe
 
       - name: Sign with SignPath
         if: vars.SIGNPATH_ORGANIZATION_ID != ''
@@ -39,9 +47,9 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: signed
 
-      - name: Upload signed artifact
+      - name: Upload signed artifacts
         if: vars.SIGNPATH_ORGANIZATION_ID != ''
         uses: actions/upload-artifact@v4
         with:
           name: ram-clear-signed
-          path: signed/ram-clear.exe
+          path: signed/

@@ -17,6 +17,8 @@ Website: https://faizan.is-a.dev/ram-clear/
 - Optional standby cache purge (administrator)
 - Auto-clean above a threshold you choose
 - Top memory consuming apps
+- Exclude processes from cleaning: use the Exclude button next to an app in Top apps (saved in `%APPDATA%\RamClear\exclude.txt`)
+- Remembers theme, auto-clean, deep clean and threshold settings across restarts (`%APPDATA%\RamClear\settings.txt`)
 - Light, dark and system theme
 - Command line mode: `ram-clear.exe --clean`
 
@@ -42,7 +44,7 @@ Windows 10 or 11 with .NET Framework 4.x. Run `build.bat`, or let the GitHub Act
 
 ## How it works
 
-It calls `EmptyWorkingSet` on each process it can open. With administrator rights it also clears the standby list.
+It calls `EmptyWorkingSet` on each process it can open, skipping the built-in system processes and any processes on your exclude list. With administrator rights it also clears the standby list.
 
 ## What to expect
 

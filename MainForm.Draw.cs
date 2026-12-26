@@ -271,28 +271,65 @@ namespace RamClear
             if (active) Fill(g, new RectangleF(r.X, r.Bottom - L(2), TextWidth(g, text, fontBold), L(2)), 0, UiTheme.Accent);
         }
 
+        private void DrawRowButton(Graphics g, RectangleF r, string label, bool hover, bool include)
+        {
+            Color baseColor = include ? UiTheme.Ok : UiTheme.Danger;
+            if (hover) Fill(g, r, L(5), baseColor);
+            else
+            {
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(32, baseColor)))
+                using (GraphicsPath p = RR(r, L(5)))
+                    g.FillPath(b, p);
+            }
+            Color textColor = hover ? Color.White : baseColor;
+            TextMidCenter(g, label, fontSmall, textColor, r.X + r.Width / 2f, r.Y + r.Height / 2f);
+        }
+
         private void DrawList(Graphics g)
         {
             Rule(g, 552);
             DrawTab(g, appsTabRect, "Top apps", activeTab == 0, hoverAppsTab);
             DrawTab(g, activityTabRect, "Activity", activeTab == 1, hoverActivityTab);
+            string exLabel = ProcessExclusions.Count > 0 ? "Excluded (" + ProcessExclusions.Count + ")" : "Excluded";
+            DrawTab(g, excludedTabRect, exLabel, activeTab == 2, hoverExcludedTab);
 
             if (activeTab == 0)
             {
                 for (int i = 0; i < topProcs.Count; i++)
                 {
+                    if (hoverProcRow == i) Fill(g, ProcRowRect(i), L(4), UiTheme.Surface);
                     float cy = L(572 + i * 24);
-                    TextMid(g, topProcs[i].Name, fontBody, UiTheme.TextSecondary, L(20), cy, L(280));
-                    TextRight(g, FormatBytes(topProcs[i].Bytes), fontBody, UiTheme.Text, L(420), cy);
+                    bool ex = ProcessExclusions.Contains(topProcs[i].Raw);
+                    TextMid(g, topProcs[i].Name, fontBody, ex ? UiTheme.TextMuted : UiTheme.TextSecondary, L(20), cy, L(258));
+                    DrawRowButton(g, ProcBtnRect(i), ex ? "Include" : "Exclude", hoverProcBtn == i, ex);
+                    TextRight(g, FormatBytes(topProcs[i].Bytes), fontBody, ex ? UiTheme.TextSecondary : UiTheme.Text, L(420), cy);
                 }
             }
-            else
+            else if (activeTab == 1)
             {
                 for (int i = 0; i < logs.Count; i++)
                 {
                     float cy = L(572 + i * 24);
                     TextMid(g, logs[i].When.ToString("HH:mm"), fontSmall, UiTheme.TextMuted, L(20), cy, 0);
                     TextMid(g, logs[i].Text, fontBody, UiTheme.LogColor(logs[i].Kind), L(62), cy, L(358));
+                }
+            }
+            else
+            {
+                List<string> ex = ProcessExclusions.All();
+                if (ex.Count == 0)
+                {
+                    TextMid(g, "No excluded processes. Use Exclude in Top apps.", fontSmall, UiTheme.TextMuted, L(20), L(572), L(400));
+                }
+                else
+                {
+                    for (int i = 0; i < ex.Count && i < 4; i++)
+                    {
+                        if (hoverProcRow == i) Fill(g, ProcRowRect(i), L(4), UiTheme.Surface);
+                        float cy = L(572 + i * 24);
+                        TextMid(g, Pretty(ex[i]), fontBody, UiTheme.TextSecondary, L(20), cy, L(258));
+                        DrawRowButton(g, ProcBtnRect(i), "Include", hoverProcBtn == i, true);
+                    }
                 }
             }
         }

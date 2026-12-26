@@ -1,6 +1,7 @@
 // Author: Faizan Baig (@faizan-2005)
 
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Text;
@@ -12,6 +13,21 @@ namespace RamClear
     {
         protected override void OnPaintBackground(PaintEventArgs e)
         {
+        }
+
+        private void ChooseTheme(ThemeMode mode)
+        {
+            SetThemeMode(mode);
+            AppSettings.Theme = mode;
+            AppSettings.Save();
+        }
+
+        private void SaveSettings()
+        {
+            AppSettings.DeepClean = deepClean;
+            AppSettings.AutoClean = autoClean;
+            AppSettings.Threshold = threshold;
+            AppSettings.Save();
         }
 
         private void OnTick(object sender, EventArgs e)
@@ -70,7 +86,7 @@ namespace RamClear
             {
                 CleanResult res = null;
                 Exception err = null;
-                try { res = RamEngine.Clean(deep, selfPid); }
+                try { res = RamEngine.Clean(deep, selfPid, ProcessExclusions.All()); }
                 catch (Exception ex) { err = ex; }
                 try
                 {
@@ -101,6 +117,7 @@ namespace RamClear
                 if (auto) sb.Append("Auto: ");
                 sb.AppendFormat("Freed {0} MB", freedMB);
                 sb.AppendFormat(" | {0} apps trimmed", res.Trimmed);
+                if (ProcessExclusions.Count > 0) sb.AppendFormat(" | {0} excluded", ProcessExclusions.Count);
                 if (res.StandbyPurged) sb.AppendFormat(" | cache -{0} MB", cacheDropMB);
                 int kind = (availDelta > 16 * 1024 * 1024 || cacheDropMB > 16 || res.StandbyPurged) ? 1 : 0;
                 AddLog(kind, sb.ToString());
@@ -143,6 +160,34 @@ namespace RamClear
             Invalidate();
         }
 
+        private int ProcRowAt(PointF p)
+        {
+            if (p.X < L(12) || p.X > L(424)) return -1;
+            for (int i = 0; i < 4; i++)
+            {
+                float top = L(560 + i * 24);
+                if (p.Y >= top && p.Y < top + L(24)) return i;
+            }
+            return -1;
+        }
+
+        private void ToggleExclusion(ProcInfo pi)
+        {
+            bool excluded = ProcessExclusions.Toggle(pi.Raw);
+            if (excluded) AddLog(2, "Excluded " + pi.Name + " from cleaning");
+            else AddLog(0, "Included " + pi.Name + " in cleaning");
+            Invalidate();
+        }
+
+        private void RemoveExclusion(string rawName)
+        {
+            if (ProcessExclusions.Remove(rawName))
+            {
+                AddLog(0, "Included " + Pretty(rawName) + " in cleaning");
+            }
+            Invalidate();
+        }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
@@ -159,18 +204,29 @@ namespace RamClear
             bool hPlus = plusRect.Contains(p);
             bool hApps = appsTabRect.Contains(p);
             bool hAct = activityTabRect.Contains(p);
+            bool hExcluded = excludedTabRect.Contains(p);
             bool hRepo = repoRect.Contains(p);
+            int row = ProcRowAt(p);
             int hTheme = -1;
             if (themeLightRect.Contains(p)) hTheme = 0;
             else if (themeDarkRect.Contains(p)) hTheme = 1;
             else if (themeSystemRect.Contains(p)) hTheme = 2;
 
-            Cursor = (hClose || hMin || hAdmin || hBoost || hDeep || hAutoT || hAuto || hMinus || hPlus || hApps || hAct || hRepo || hTheme >= 0) ? Cursors.Hand : Cursors.Default;
+            Cursor = (hClose || hMin || hAdmin || hBoost || hDeep || hAutoT || hAuto || hMinus || hPlus || hApps || hAct || hExcluded || hRepo || hTheme >= 0) ? Cursors.Hand : Cursors.Default;
+
+            int hRow = -1;
+            if (row >= 0)
+            {
+                if (activeTab == 0 && row < topProcs.Count) hRow = row;
+                else if (activeTab == 2 && row < ProcessExclusions.Count) hRow = row;
+            }
+            int hBtn = (hRow >= 0 && ProcBtnRect(hRow).Contains(p)) ? hRow : -1;
+            if (hRow >= 0) Cursor = Cursors.Hand;
 
             if (hClose != hoverClose || hMin != hoverMin || hAdmin != hoverAdmin || hBoost != hoverBoost ||
                 hDeep != hoverDeep || hDeepT != hoverDeepT || hAuto != hoverAuto || hAutoT != hoverAutoT ||
                 hMinus != hoverMinus || hPlus != hoverPlus || hApps != hoverAppsTab || hAct != hoverActivityTab ||
-                hRepo != hoverRepo || hTheme != hoverThemeSeg)
+                hExcluded != hoverExcludedTab || hRepo != hoverRepo || hTheme != hoverThemeSeg || hRow != hoverProcRow || hBtn != hoverProcBtn)
             {
                 hoverClose = hClose;
                 hoverMin = hMin;
@@ -184,8 +240,11 @@ namespace RamClear
                 hoverPlus = hPlus;
                 hoverAppsTab = hApps;
                 hoverActivityTab = hAct;
+                hoverExcludedTab = hExcluded;
                 hoverRepo = hRepo;
                 hoverThemeSeg = hTheme;
+                hoverProcRow = hRow;
+                hoverProcBtn = hBtn;
                 Invalidate();
             }
         }
@@ -194,13 +253,16 @@ namespace RamClear
         {
             base.OnMouseLeave(e);
             if (hoverClose || hoverMin || hoverAdmin || hoverBoost || hoverDeep || hoverDeepT ||
-                hoverAuto || hoverAutoT || hoverMinus || hoverPlus || hoverAppsTab || hoverActivityTab || hoverRepo || hoverThemeSeg >= 0)
+                hoverAuto || hoverAutoT || hoverMinus || hoverPlus || hoverAppsTab || hoverActivityTab ||
+                hoverExcludedTab || hoverRepo || hoverThemeSeg >= 0 || hoverProcRow >= 0 || hoverProcBtn >= 0)
             {
                 hoverClose = hoverMin = hoverAdmin = hoverBoost = false;
                 hoverDeep = hoverDeepT = hoverAuto = hoverAutoT = false;
-                hoverMinus = hoverPlus = hoverAppsTab = hoverActivityTab = false;
+                hoverMinus = hoverPlus = hoverAppsTab = hoverActivityTab = hoverExcludedTab = false;
                 hoverRepo = false;
                 hoverThemeSeg = -1;
+                hoverProcRow = -1;
+                hoverProcBtn = -1;
                 Invalidate();
             }
         }
@@ -208,8 +270,8 @@ namespace RamClear
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.Button != MouseButtons.Left) return;
             PointF p = new PointF(e.X, e.Y);
+            if (e.Button != MouseButtons.Left) return;
 
             if (closeRect.Contains(p))
             {
@@ -228,17 +290,17 @@ namespace RamClear
             }
             if (themeLightRect.Contains(p))
             {
-                SetThemeMode(ThemeMode.Light);
+                ChooseTheme(ThemeMode.Light);
                 return;
             }
             if (themeDarkRect.Contains(p))
             {
-                SetThemeMode(ThemeMode.Dark);
+                ChooseTheme(ThemeMode.Dark);
                 return;
             }
             if (themeSystemRect.Contains(p))
             {
-                SetThemeMode(ThemeMode.System);
+                ChooseTheme(ThemeMode.System);
                 return;
             }
             if (repoRect.Contains(p))
@@ -269,6 +331,31 @@ namespace RamClear
                 Invalidate();
                 return;
             }
+            if (excludedTabRect.Contains(p))
+            {
+                activeTab = 2;
+                Invalidate();
+                return;
+            }
+            if (activeTab == 0)
+            {
+                int row = ProcRowAt(p);
+                if (row >= 0 && row < topProcs.Count)
+                {
+                    ToggleExclusion(topProcs[row]);
+                    return;
+                }
+            }
+            if (activeTab == 2)
+            {
+                int row = ProcRowAt(p);
+                List<string> ex = ProcessExclusions.All();
+                if (row >= 0 && row < ex.Count)
+                {
+                    RemoveExclusion(ex[row]);
+                    return;
+                }
+            }
             if (deepRowRect.Contains(p))
             {
                 if (!admin)
@@ -281,6 +368,7 @@ namespace RamClear
                 else
                 {
                     deepClean = !deepClean;
+                    SaveSettings();
                     Invalidate();
                 }
                 return;
@@ -288,18 +376,21 @@ namespace RamClear
             if (minusRect.Contains(p))
             {
                 if (threshold > 60) threshold -= 5;
+                SaveSettings();
                 Invalidate();
                 return;
             }
             if (plusRect.Contains(p))
             {
                 if (threshold < 95) threshold += 5;
+                SaveSettings();
                 Invalidate();
                 return;
             }
             if (autoToggleRect.Contains(p) || autoRowRect.Contains(p))
             {
                 autoClean = !autoClean;
+                SaveSettings();
                 Invalidate();
                 return;
             }

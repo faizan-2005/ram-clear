@@ -211,7 +211,7 @@ namespace RamClear
             }
         }
 
-        internal static CleanResult Clean(bool deep, int selfPid)
+        internal static CleanResult Clean(bool deep, int selfPid, ICollection<string> exclude)
         {
             CleanResult r = new CleanResult();
             r.Before = MemSnapshot.Read();
@@ -231,6 +231,7 @@ namespace RamClear
                     if (id <= 4 || id == selfPid) continue;
                     string name = p.ProcessName;
                     if (Skip.Contains(name)) continue;
+                    if (exclude != null && exclude.Contains(name)) continue;
                     long before = 0;
                     try { before = p.WorkingSet64; } catch { }
                     IntPtr h = Native.OpenProcess(0x0400 | 0x0100, false, id);
@@ -299,6 +300,184 @@ namespace RamClear
         }
     }
 
+    internal static class ProcessExclusions
+    {
+        private static readonly HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        private static string FilePath
+        {
+            get
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RamClear");
+                return Path.Combine(dir, "exclude.txt");
+            }
+        }
+
+        internal static int Count
+        {
+            get { return names.Count; }
+        }
+
+        internal static void Load()
+        {
+            names.Clear();
+            try
+            {
+                string path = FilePath;
+                if (File.Exists(path))
+                {
+                    string[] lines = File.ReadAllLines(path);
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        string n = lines[i].Trim();
+                        if (n.Length > 0) names.Add(n);
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        internal static void Save()
+        {
+            try
+            {
+                string path = FilePath;
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                List<string> list = new List<string>(names);
+                list.Sort(StringComparer.OrdinalIgnoreCase);
+                File.WriteAllLines(path, list.ToArray());
+            }
+            catch
+            {
+            }
+        }
+
+        internal static bool Contains(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            return names.Contains(name);
+        }
+
+        internal static bool Add(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            bool added = names.Add(name);
+            if (added) Save();
+            return added;
+        }
+
+        internal static bool Remove(string name)
+        {
+            bool removed = names.Remove(name);
+            if (removed) Save();
+            return removed;
+        }
+
+        internal static bool Toggle(string name)
+        {
+            if (Contains(name))
+            {
+                Remove(name);
+                return false;
+            }
+            Add(name);
+            return true;
+        }
+
+        internal static List<string> All()
+        {
+            List<string> list = new List<string>(names);
+            list.Sort(StringComparer.OrdinalIgnoreCase);
+            return list;
+        }
+    }
+
+    internal static class AppSettings
+    {
+        internal static ThemeMode Theme = ThemeMode.System;
+        internal static bool DeepClean = true;
+        internal static bool AutoClean = false;
+        internal static int Threshold = 85;
+
+        private static string FilePath
+        {
+            get
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RamClear");
+                return Path.Combine(dir, "settings.txt");
+            }
+        }
+
+        internal static void Load()
+        {
+            Theme = ThemeMode.System;
+            DeepClean = true;
+            AutoClean = false;
+            Threshold = 85;
+            try
+            {
+                string path = FilePath;
+                if (!File.Exists(path)) return;
+                string[] lines = File.ReadAllLines(path);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string line = lines[i].Trim();
+                    int eq = line.IndexOf('=');
+                    if (eq <= 0) continue;
+                    string key = line.Substring(0, eq).Trim().ToLowerInvariant();
+                    string val = line.Substring(eq + 1).Trim();
+                    if (key == "theme")
+                    {
+                        if (val.Equals("light", StringComparison.OrdinalIgnoreCase)) Theme = ThemeMode.Light;
+                        else if (val.Equals("dark", StringComparison.OrdinalIgnoreCase)) Theme = ThemeMode.Dark;
+                        else Theme = ThemeMode.System;
+                    }
+                    else if (key == "deep") DeepClean = ParseBool(val, true);
+                    else if (key == "auto") AutoClean = ParseBool(val, false);
+                    else if (key == "threshold")
+                    {
+                        int t;
+                        if (int.TryParse(val, out t)) Threshold = Math.Max(60, Math.Min(95, t));
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        internal static void Save()
+        {
+            try
+            {
+                string path = FilePath;
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                string[] lines = new string[]
+                {
+                    "theme=" + Theme.ToString().ToLowerInvariant(),
+                    "deep=" + (DeepClean ? "true" : "false"),
+                    "auto=" + (AutoClean ? "true" : "false"),
+                    "threshold=" + Threshold.ToString()
+                };
+                File.WriteAllLines(path, lines);
+            }
+            catch
+            {
+            }
+        }
+
+        private static bool ParseBool(string s, bool fallback)
+        {
+            if (s.Equals("true", StringComparison.OrdinalIgnoreCase) || s == "1") return true;
+            if (s.Equals("false", StringComparison.OrdinalIgnoreCase) || s == "0") return false;
+            return fallback;
+        }
+    }
+
     internal sealed class LogEntry
     {
         public DateTime When;
@@ -320,6 +499,9 @@ namespace RamClear
                 else if (args[i] == "--shot" && i + 1 < args.Length) shotPath = args[i + 1];
                 else if (args[i] == "--theme" && i + 1 < args.Length) themeArg = args[i + 1];
             }
+
+            ProcessExclusions.Load();
+            AppSettings.Load();
 
             if (headless)
             {
@@ -355,7 +537,7 @@ namespace RamClear
         private static void RunHeadless()
         {
             Native.AttachConsole(-1);
-            CleanResult r = RamEngine.Clean(true, Process.GetCurrentProcess().Id);
+            CleanResult r = RamEngine.Clean(true, Process.GetCurrentProcess().Id, ProcessExclusions.All());
             MemSnapshot b = r.Before;
             MemSnapshot a = r.After;
             long freed = Math.Max(0, a.AvailBytes - b.AvailBytes);
@@ -366,6 +548,10 @@ namespace RamClear
                 b.UsedBytes / 1073741824.0, b.TotalBytes / 1073741824.0, b.UsedPercent, b.AvailBytes / 1073741824.0,
                 b.CommitUsedBytes / 1073741824.0, b.CommitLimitBytes / 1073741824.0, b.CacheBytes / 1073741824.0));
             Console.WriteLine(string.Format("Trimmed {0} processes, released {1:0} MB from working sets", r.Trimmed, r.ReleasedBytes / 1048576.0));
+            if (ProcessExclusions.Count > 0)
+            {
+                Console.WriteLine(string.Format("Excluded from cleaning: {0} process(es)", ProcessExclusions.Count));
+            }
             if (r.StandbyPurged)
             {
                 Console.WriteLine(string.Format("Standby purge: ok (cache -{0:0} MB)", cacheDrop / 1048576.0));

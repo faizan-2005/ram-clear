@@ -13,6 +13,7 @@ namespace RamClear
     internal sealed class ProcInfo
     {
         public string Name;
+        public string Raw;
         public long Bytes;
     }
 
@@ -45,7 +46,9 @@ namespace RamClear
 
         private bool hoverClose, hoverMin, hoverAdmin, hoverBoost;
         private bool hoverDeep, hoverDeepT, hoverAuto, hoverAutoT;
-        private bool hoverMinus, hoverPlus, hoverAppsTab, hoverActivityTab, hoverRepo;
+        private bool hoverMinus, hoverPlus, hoverAppsTab, hoverActivityTab, hoverExcludedTab, hoverRepo;
+        private int hoverProcRow = -1;
+        private int hoverProcBtn = -1;
 
         private readonly List<LogEntry> logs = new List<LogEntry>();
         private readonly List<double> history = new List<double>();
@@ -54,7 +57,7 @@ namespace RamClear
         private RectangleF closeRect, minRect, adminRect, chartRect, boostRect;
         private RectangleF deepRowRect, autoRowRect, deepToggleRect, autoToggleRect;
         private RectangleF stepperRect, minusRect, plusRect;
-        private RectangleF appsTabRect, activityTabRect, repoRect;
+        private RectangleF appsTabRect, activityTabRect, excludedTabRect, repoRect;
         private RectangleF themeRect, themeLightRect, themeDarkRect, themeSystemRect;
 
         private Font fontTitle, fontHero, fontBody, fontBold, fontSmall, fontButton;
@@ -107,6 +110,10 @@ namespace RamClear
             }
             catch { }
             logo = LoadLogo();
+            themeMode = AppSettings.Theme;
+            deepClean = AppSettings.DeepClean;
+            autoClean = AppSettings.AutoClean;
+            threshold = AppSettings.Threshold;
             ApplyTheme();
 
             selfPid = Process.GetCurrentProcess().Id;
@@ -130,6 +137,16 @@ namespace RamClear
         }
 
         private float L(float v) { return v * sc; }
+
+        private RectangleF ProcRowRect(int i)
+        {
+            return R(12, 560 + i * 24, 408, 24);
+        }
+
+        private RectangleF ProcBtnRect(int i)
+        {
+            return R(300, 561 + i * 24, 58, 22);
+        }
 
         private RectangleF R(float x, float y, float w, float h)
         {
@@ -167,6 +184,7 @@ namespace RamClear
             autoToggleRect = R(384, 476, 36, 20);
             appsTabRect = R(20, 520, 68, 32);
             activityTabRect = R(100, 520, 60, 32);
+            excludedTabRect = R(172, 520, 100, 32);
             themeRect = R(112, 13, 150, 26);
             themeLightRect = R(115, 16, 48, 20);
             themeDarkRect = R(163, 16, 48, 20);
@@ -285,6 +303,7 @@ namespace RamClear
                     if (ws < 16L * 1024 * 1024) continue;
                     ProcInfo pi = new ProcInfo();
                     pi.Name = Pretty(name);
+                    pi.Raw = name;
                     pi.Bytes = ws;
                     all.Add(pi);
                 }

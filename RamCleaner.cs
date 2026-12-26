@@ -542,7 +542,7 @@ namespace RamClear
             MemSnapshot a = r.After;
             long freed = Math.Max(0, a.AvailBytes - b.AvailBytes);
             long cacheDrop = Math.Max(0, b.CacheBytes - a.CacheBytes);
-            Console.WriteLine("RAM Clear v1.1.0  |  github.com/faizan-2005/ram-clear");
+            Console.WriteLine("RAM Clear " + UiTheme.Version + "  |  github.com/" + UiTheme.RepoOwner + "/" + UiTheme.RepoName);
             Console.WriteLine("Mode: " + (RamEngine.IsAdmin() ? "Administrator" : "Standard user"));
             Console.WriteLine(string.Format("Before: used {0:0.00} GB / {1:0.00} GB ({2:0.0}%), avail {3:0.00} GB, commit {4:0.0}/{5:0.0} GB, cache {6:0.0} GB",
                 b.UsedBytes / 1073741824.0, b.TotalBytes / 1073741824.0, b.UsedPercent, b.AvailBytes / 1073741824.0,

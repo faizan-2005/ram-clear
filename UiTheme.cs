@@ -19,7 +19,7 @@ namespace RamClear
         public const string RepoOwner = "faizan-2005";
         public const string RepoName = "ram-clear";
         public const string RepoUrl = "https://github.com/faizan-2005/ram-clear";
-        public const string Version = "v1.1.0";
+        public const string Version = "v1.2.0";
         public const string Tagline = "Lightweight Windows memory optimizer";
 
         public static bool IsDark { get; private set; }

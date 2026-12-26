@@ -28,7 +28,7 @@ Website: https://faizan.is-a.dev/ram-clear/
 | --- | --- |
 | ![Before](docs/screenshot-dark.png) | ![After](docs/after-clean.png) |
 
-One click on a 16 GB machine: 6.4 GB used (41%) down to 5.4 GB used (35%). Usage climbs again as apps reload pages, so treat it as a short window, not a permanent drop.
+One click on a 16 GB machine: 6.4 GB used (41%) down to 3.7 GB used (24%). Usage climbs again as apps reload pages, so treat it as a short window, not a permanent drop.
 
 ## Download
 
